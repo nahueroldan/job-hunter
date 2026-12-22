@@ -4,7 +4,7 @@ import { createInterface } from "node:readline/promises";
 import { scoreOffers, writeApplication } from "./ai.js";
 import { buildPdf } from "./cv.js";
 import { findEmail, search } from "./sources.js";
-import { load, readJson, ROOT, save, saveCv } from "./store.js";
+import { load, readJson, reserve, ROOT, save, saveCv, settle } from "./store.js";
 
 const config = readJson("config.json");
 const db = await load();
@@ -120,17 +120,29 @@ async function revisar() {
         await save(o);
         rl = createInterface({ input: process.stdin, output: process.stdout });
       } else if (key === "a" && o.email) {
+        if (!(await reserve(o.id))) {
+          console.log("Cambió en el panel: no se envía.");
+          continue;
+        }
+        let notSent = () => true; // si falla antes de cargar mail.js, no salió nada
         try {
-          const { sendMail } = await import("./mail.js");
+          const { sendMail, wasNotSent } = await import("./mail.js");
           const profile = readJson("profile.json");
+          notSent = wasNotSent;
           await sendMail({ to: o.email, subject: o.asunto, text: o.mensaje, pdf: o.pdf, fromName: profile.nombre });
         } catch (e) {
-          console.error(`No se envió: ${e.message}`);
+          if (notSent(e)) {
+            console.error(`No se envió: ${e.message}`);
+            await settle(o.id, "lista");
+          } else {
+            console.error(`Envío sin confirmar (${e.message}): revisá los Enviados de Gmail y marcala en el panel.`);
+            next = true;
+          }
           continue;
         }
         console.log("Enviada.");
         next = true;
-        await mark(o, "enviada").catch((e) => console.error(`Se envió, pero no se pudo registrar (${e.message}). Marcala en el panel.`));
+        await settle(o.id, "enviada").catch((e) => console.error(`Se envió, pero no se pudo registrar (${e.message}). Marcala en el panel.`));
       } else if (key === "a") {
         execFileSync("pbcopy", { input: o.mensaje });
         if (o.url) execFile("open", [o.url]);
