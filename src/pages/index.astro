@@ -129,7 +129,7 @@ const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'R
                     <legend class="sr-only">Seguimiento de {o.titulo} en {o.empresa}</legend>
                     <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {Object.entries(ENVIADAS).map(([value, label]) => (
-                        <button class="btn btn-ghost aria-pressed:border-accent aria-pressed:bg-surface-2 aria-pressed:text-accent" name="accion" value={value} aria-pressed={o.estado === value ? 'true' : 'false'}>{label}</button>
+                        <button class="btn btn-ghost aria-pressed:border-accent aria-pressed:bg-surface-2 aria-pressed:text-accent" name="accion" value={value === 'enviada' ? 'corregir' : value} aria-pressed={o.estado === value ? 'true' : 'false'}>{label}</button>
                       ))}
                     </div>
                   </fieldset>

@@ -44,7 +44,7 @@ function bump(tab: string, by: number) {
 
 // La tarjeta se queda en "Enviadas": solo cambia lo que muestra.
 function showFollowUp(form: HTMLFormElement, chosen: HTMLButtonElement) {
-  const answered = chosen.value !== 'enviada';
+  const answered = chosen.value !== 'corregir';
   form.querySelectorAll('[aria-pressed]').forEach((b) => b.setAttribute('aria-pressed', String(b === chosen)));
   form.querySelectorAll<HTMLElement>('[data-solo-enviada]').forEach((el) => (el.hidden = answered));
   const message = form.querySelector('textarea');

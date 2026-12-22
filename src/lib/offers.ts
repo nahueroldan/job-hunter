@@ -50,7 +50,7 @@ export async function countByTab(db: Db): Promise<Record<string, number>> {
 }
 
 const ACTIONS: Record<string, string | null> = {
-  guardar: null, preparar: null, reintentar: null, enviada: 'enviada', descartada: 'descartada', restaurar: 'restaurar',
+  guardar: null, preparar: null, reintentar: null, enviada: 'enviada', corregir: 'corregir', descartada: 'descartada', restaurar: 'restaurar',
   ...Object.fromEntries(SEGUIMIENTO.map((s) => [s, s])),
 };
 
@@ -67,10 +67,13 @@ export async function applyAction(db: Db, id: string, action: string, message: s
   if (status === 'enviada') patch.fecha = new Date().toISOString();
   // Restaurar vuelve a "Para revisar" solo si ya tenía mensaje; si no, a "Otras".
   // A un estado de seguimiento solo se llega desde "enviada" o desde otro; de ahí solo se sale a otro o a "enviada",
-  // para que no se pueda volver a preparar ni enviar. Corregirlo no pisa la fecha de postulación.
+  // para que no se pueda volver a preparar ni enviar. Volver a "enviada" es `corregir`, que solo ofrece esa pestaña:
+  // así "Ya me postulé" desde una pestaña vieja no borra el seguimiento. Una enviada tampoco se descarta,
+  // porque desde Descartadas se podría restaurar y reenviar.
   const rows = await db.query(
     `UPDATE ofertas SET estado = CASE
          WHEN $2::text = 'restaurar' THEN (CASE WHEN data ? 'mensaje' THEN 'lista' ELSE 'puntuada' END)
+         WHEN $2::text = 'corregir' THEN 'enviada'
          ELSE COALESCE($2::text, estado) END,
        data = (data - $4::text[]) || CASE
          WHEN estado = ANY($5::text[]) THEN $3::jsonb - 'fecha' - 'mensaje'
@@ -79,8 +82,13 @@ export async function applyAction(db: Db, id: string, action: string, message: s
          -- Guardar un envío sin confirmar no reinicia la espera de 5 minutos.
          actualizado = CASE WHEN estado = 'enviando' THEN actualizado ELSE now() END
      WHERE id = $1 AND (estado <> 'enviando' OR actualizado < now() - interval '5 minutes')
-       AND CASE WHEN $2::text = ANY($5::text[]) THEN estado = 'enviada' OR estado = ANY($5::text[])
-         ELSE estado <> ALL($5::text[]) OR COALESCE($2::text = 'enviada', false) END
+       AND CASE
+         WHEN $2::text = 'corregir' OR $2::text = ANY($5::text[]) THEN estado = 'enviada' OR estado = ANY($5::text[])
+         WHEN $2::text = 'descartada' THEN estado <> 'enviada' AND estado <> ALL($5::text[])
+         ELSE estado <> ALL($5::text[]) END
+       -- En seguimiento el mensaje no se guarda: si llega uno distinto, se rechaza en vez de perderlo sin avisar.
+       AND (estado <> ALL($5::text[]) OR $3::jsonb->>'mensaje' IS NULL
+         OR btrim(left(regexp_replace(COALESCE(data->>'mensaje', ''), E'\\r\\n?', E'\\n', 'g'), 5000), E'\\n') = btrim($3::jsonb->>'mensaje', E'\\n'))
      RETURNING id`,
     [id, status, JSON.stringify(patch), reset, SEGUIMIENTO],
   );
