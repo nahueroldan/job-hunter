@@ -11,6 +11,7 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   const result = await applyAction(db, id, action, typeof message === 'string' ? message : null);
   if (result === 'invalida') return new Response('Pedido inválido', { status: 400 });
   if (result === 'no_encontrada') return new Response('La oferta ya no existe', { status: 404 });
+  if (result === 'en_envio') return new Response('Se está enviando. Probá en unos minutos.', { status: 409 });
   if (request.headers.get('accept') === 'application/json') return new Response(null, { status: 204 });
   return redirect(`/?ver=${typeof tab === 'string' && Object.hasOwn(TABS, tab) ? tab : 'lista'}`, 303);
 };

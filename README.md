@@ -16,7 +16,13 @@ npm run db:migrate
 npm run todo           # buscar, puntuar y preparar
 ```
 
-Después revisás en el panel, o en la terminal con `npm run revisar` (es la única forma de mandar mail con el CV adjunto, y solo en la Mac que generó los PDF).
+Después revisás en el panel, o en la terminal con `npm run revisar` (en la Mac que generó los PDF).
+
+## Enviar postulaciones
+
+En las ofertas con mail, "Enviar postulación" manda desde el servidor el mensaje que ves, con el asunto y el CV guardados en la base, previa confirmación. Requiere `GMAIL_USER` y `GMAIL_APP_PASSWORD` (una [contraseña de aplicación](https://myaccount.google.com/apppasswords)) en las variables del proyecto en Vercel.
+
+Cada oferta se envía una sola vez: queda `enviando` mientras sale. Si aparece como "Envío sin confirmar", revisá los Enviados de Gmail y, pasados 5 minutos, marcala con "Ya me postulé" o "Restaurar".
 
 Ofertas de LinkedIn u otros sitios:
 

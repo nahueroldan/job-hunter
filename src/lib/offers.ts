@@ -26,7 +26,8 @@ export async function listOffers(db: Db, tab: Tab): Promise<Offer[]> {
   const rows = await db.query<{ data: Offer; estado: string; tiene_cv: boolean }>(
     "SELECT data, estado, cv IS NOT NULL AS tiene_cv FROM ofertas WHERE estado = ANY($1) ORDER BY (data->>'puntaje')::int DESC NULLS LAST",
     // "Otras" incluye las que todavía no se puntuaron (por ejemplo las pegadas desde el panel).
-    [tab === 'puntuada' ? ['puntuada', 'nueva'] : [tab]],
+    // "Para revisar" muestra los envíos en curso o sin confirmar, para que no desaparezcan.
+    [tab === 'puntuada' ? ['puntuada', 'nueva'] : tab === 'lista' ? ['lista', 'enviando'] : [tab]],
   );
   return rows.map((r) => ({ ...r.data, estado: r.estado, tiene_cv: r.tiene_cv }));
 }
@@ -38,7 +39,7 @@ export async function countByTab(db: Db): Promise<Record<string, number>> {
 
 const ACTIONS: Record<string, string | null> = { guardar: null, preparar: null, enviada: 'enviada', descartada: 'descartada', restaurar: 'restaurar' };
 
-export type ActionResult = 'ok' | 'invalida' | 'no_encontrada';
+export type ActionResult = 'ok' | 'invalida' | 'no_encontrada' | 'en_envio';
 
 export async function applyAction(db: Db, id: string, action: string, message: string | null): Promise<ActionResult> {
   if (!Object.hasOwn(ACTIONS, action)) return 'invalida';
@@ -52,11 +53,15 @@ export async function applyAction(db: Db, id: string, action: string, message: s
     `UPDATE ofertas SET estado = CASE
          WHEN $2::text = 'restaurar' THEN (CASE WHEN data ? 'mensaje' THEN 'lista' ELSE 'puntuada' END)
          ELSE COALESCE($2::text, estado) END,
-       data = data || $3::jsonb, actualizado = now()
-     WHERE id = $1 RETURNING id`,
+       data = data || $3::jsonb,
+         -- Guardar un envío sin confirmar no reinicia la espera de 5 minutos.
+         actualizado = CASE WHEN estado = 'enviando' THEN actualizado ELSE now() END
+     WHERE id = $1 AND (estado <> 'enviando' OR actualizado < now() - interval '5 minutes') RETURNING id`,
     [id, status, JSON.stringify(patch)],
   );
-  return rows.length ? 'ok' : 'no_encontrada';
+  if (rows.length) return 'ok';
+  // Un envío reciente no se toca: cambiarle el estado permitiría mandarlo dos veces.
+  return (await db.query('SELECT 1 FROM ofertas WHERE id = $1', [id])).length ? 'en_envio' : 'no_encontrada';
 }
 
 export interface NewOffer {

@@ -12,7 +12,14 @@ async function send(form: HTMLFormElement, action: string): Promise<boolean> {
       dirty.delete(form);
       return true;
     }
-    say(form, res.status === 401 ? 'Tu sesión venció. Entrá de nuevo en otra pestaña y repetí: tu texto sigue acá.' : 'No se pudo guardar. Probá de nuevo.');
+    say(
+      form,
+      res.status === 401
+        ? 'Tu sesión venció. Entrá de nuevo en otra pestaña y repetí: tu texto sigue acá.'
+        : res.status === 409
+          ? await res.text()
+          : 'No se pudo guardar. Probá de nuevo.',
+    );
   } catch {
     say(form, 'Sin conexión. Tu texto sigue acá.');
   }
@@ -54,6 +61,8 @@ for (const form of document.querySelectorAll<HTMLFormElement>('[data-card]')) {
       return void say(form, 'Pedida: se prepara en la próxima corrida de tu Mac.');
     }
     const from = (form.elements.namedItem('ver') as HTMLInputElement).value;
+    // Restaurar un envío sin confirmar la deja en la misma lista.
+    if (action === 'restaurar' && from === 'lista') return location.reload();
     bump(from, -1);
     if (action !== 'restaurar') bump(action, 1);
     form.closest('article')!.remove();
@@ -76,10 +85,32 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-apply]'))
   });
 }
 
-// El mail usa lo que está escrito ahora, aunque no se haya guardado.
-for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-mail]')) {
-  link.addEventListener('click', () => {
-    link.href = link.href.replace(/body=.*$/, `body=${encodeURIComponent(field(link.dataset.mail!).value)}`);
+// Envía desde el servidor, con el CV adjunto, el mensaje que está en pantalla. Siempre pide confirmación.
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-send]')) {
+  button.addEventListener('click', async () => {
+    const form = button.closest('form')!;
+    const { to, subject, send: id } = button.dataset;
+    if (!confirm(`¿Enviar la postulación con el CV adjunto?\n\nPara: ${to}\nAsunto: ${subject}`)) return;
+    const buttons = form.querySelectorAll('button');
+    buttons.forEach((b) => (b.disabled = true));
+    say(form, 'Enviando...');
+    const data = new FormData(form);
+    data.set('mensaje', field(id!).value);
+    try {
+      const res = await fetch('/api/enviar', { method: 'POST', body: new URLSearchParams(data as never) });
+      if (res.status === 204) {
+        dirty.delete(form);
+        bump('lista', -1);
+        bump('enviada', 1);
+        form.closest('article')!.remove();
+        document.getElementById('estado-global')!.textContent = `Postulación enviada a ${to}.`;
+        return;
+      }
+      say(form, res.status === 401 ? 'Tu sesión venció. Entrá de nuevo en otra pestaña y repetí: tu texto sigue acá.' : (await res.text()) || 'No se pudo enviar.');
+    } catch {
+      say(form, 'Se cortó la conexión y no sabemos si salió. Recargá antes de reintentar.');
+    }
+    buttons.forEach((b) => (b.disabled = false));
   });
 }
 
