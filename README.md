@@ -2,37 +2,39 @@
 
 Busca ofertas, las puntúa contra tu perfil y deja CV y mensaje listos. Nada se envía sin tu aprobación.
 
+Dos partes sobre la misma base Neon:
+
+- **Mac** (`cli/`): busca, puntúa, redacta y genera los PDF con tu plan de Claude.
+- **Panel web** (`src/`, Astro en Vercel): revisás, editás, bajás el CV y marcás lo que mandaste. Solo entran los emails de `ADMIN_EMAILS`.
+
 ## Uso
 
 ```sh
 npm install
-npm run buscar      # trae ofertas de GetOnBoard y filtra ubicación, idioma, seniority y antigüedad
-npm run puntuar     # Claude puntúa de 0 a 100 cada oferta nueva
-npm run preparar    # redacta mensaje y genera CV en PDF para las mejores
-npm run revisar     # aprobás, editás o descartás una por una
-npm run estado      # qué mandaste y cuándo
+cp .env.example .env   # completar DATABASE_URL
+npm run db:migrate
+npm run todo           # buscar, puntuar y preparar
 ```
 
-Ofertas de LinkedIn u otros sitios: pegá el texto en un archivo y cargalo.
+Después revisás en el panel, o en la terminal con `npm run revisar` (es la única forma de mandar mail con el CV adjunto, y solo en la Mac que generó los PDF).
+
+Ofertas de LinkedIn u otros sitios:
 
 ```sh
 npm run agregar -- oferta.txt "Senior Frontend" "Empresa" https://...
-npm run puntuar && npm run preparar
 ```
-
-## Cómo se envía
-
-- **La oferta publica un mail:** al aprobar, se manda con el CV adjunto. Requiere `.env` (ver `.env.example`).
-- **Sin mail (todas las de GetOnBoard vistas hasta ahora):** abre la oferta, copia el mensaje y muestra el PDF. Te postulás en la web y confirmás.
 
 ## Ajustes
 
-- `profile.json`: tus datos (no se sube a git). La IA solo puede usar lo que está ahí.
+- `profile.json`: tus datos (no se sube a git; ver `profile.example.json`). La IA solo puede usar lo que está ahí.
 - `config.json`: búsquedas, puntaje mínimo, tamaño de tanda y modelos.
+
+## Configurar el login
+
+En Google Cloud Console, creá un cliente OAuth de tipo "Aplicación web" con las URI de redirección `https://<dominio>/api/auth/callback` y `http://localhost:4321/api/auth/callback`. Cargá `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAILS` y `DATABASE_URL` en Vercel y volvé a desplegar.
 
 ## Límites
 
 - Única fuente automática: GetOnBoard. LinkedIn no se automatiza (sus términos lo prohíben).
 - El resumen del CV y el mensaje los escribe un modelo: leelos antes de aprobar.
-- `puntuar` y `preparar` consumen cuota de tu plan de Claude.
-- Requiere Node 22+, Google Chrome, Claude Code y macOS.
+- Los comandos locales requieren Node 22+, Google Chrome, Claude Code y macOS.

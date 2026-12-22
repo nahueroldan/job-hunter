@@ -1,0 +1,41 @@
+{
+  "name": "job-hunter",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env node_modules/astro/bin/astro.mjs dev",
+    "build": "astro build",
+    "typecheck": "astro check && tsc --noEmit",
+    "test": "node --test",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+    "todo": "node --env-file-if-exists=.env cli/cli.js todo",
+    "buscar": "node --env-file-if-exists=.env cli/cli.js buscar",
+    "puntuar": "node --env-file-if-exists=.env cli/cli.js puntuar",
+    "preparar": "node --env-file-if-exists=.env cli/cli.js preparar",
+    "revisar": "node --env-file-if-exists=.env cli/cli.js revisar",
+    "agregar": "node --env-file-if-exists=.env cli/cli.js agregar",
+    "estado": "node --env-file-if-exists=.env cli/cli.js estado"
+  },
+  "dependencies": {
+    "@astrojs/vercel": "^12.0.3",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/montserrat": "^5.3.1",
+    "@iconify-json/ph": "^1.2.2",
+    "@neondatabase/serverless": "^1.2.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "arctic": "^3.7.0",
+    "astro": "^7.5.3",
+    "astro-icon": "^1.2.0",
+    "nodemailer": "^10.6.10",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^22.20.8",
+    "typescript": "^6.0.3"
+  }
+}

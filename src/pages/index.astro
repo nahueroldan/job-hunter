@@ -1,0 +1,139 @@
+---
+import { Icon } from 'astro-icon/components';
+import { getDb } from '../lib/db';
+import { TABS, countByTab, listOffers, safeHref, type Tab } from '../lib/offers';
+import '../styles/global.css';
+
+const asked = Astro.url.searchParams.get('ver') ?? 'lista';
+const tab: Tab = Object.hasOwn(TABS, asked) ? (asked as Tab) : 'lista';
+const db = getDb()!;
+const [offers, counts] = await Promise.all([listOffers(db, tab), countByTab(db)]);
+
+const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'Remoto local', hybrid: 'Híbrido', manual: 'Cargada a mano' };
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>job-hunter</title>
+  </head>
+  <body>
+    <header class="sticky top-4 z-40 mx-4 flex max-w-3xl items-center justify-between rounded-2xl border border-line bg-black/60 px-4 py-2 backdrop-blur-md md:mx-auto">
+      <a href="/" class="flex items-center gap-2 text-sm font-semibold"><span aria-hidden="true" class="size-2 rounded-full bg-accent"></span>job-hunter</a>
+      <form method="post" action="/api/auth/logout">
+        <button class="btn btn-ghost" aria-label="Cerrar sesión"><Icon aria-hidden="true" name="ph:sign-out" /><span class="hidden sm:inline">Salir</span></button>
+      </form>
+    </header>
+
+    <main class="mx-auto max-w-3xl px-4 pt-12 pb-16">
+      <h1 class="text-fade text-center text-4xl leading-tight tracking-tight sm:text-5xl">Postulaciones</h1>
+      <p class="mx-auto mt-3 max-w-md text-center text-sm text-muted">Revisá el mensaje, bajá el CV y marcá lo que mandaste.</p>
+
+      <nav aria-label="Listas" class="mx-auto mt-8 grid max-w-lg grid-cols-4 gap-1 rounded-2xl border border-line p-1">
+        {
+          Object.entries(TABS).map(([key, label]) => (
+            <a href={`/?ver=${key}`} aria-current={key === tab ? 'page' : undefined} class="flex min-h-11 flex-col items-center justify-center rounded-xl px-1 py-1 text-xs sm:flex-row sm:gap-2 sm:text-sm font-semibold text-muted transition-colors duration-300 hover:text-white aria-[current=page]:bg-surface-2 aria-[current=page]:text-white">
+              {label}
+              <span data-count={key} class="font-mono text-xs text-accent">{(counts[key] ?? 0) + (key === 'puntuada' ? (counts.nueva ?? 0) : 0)}</span>
+            </a>
+          ))
+        }
+      </nav>
+
+      {
+        offers.length === 0 && (
+          <div class="mt-8 rounded-2xl border border-line bg-surface p-4 text-sm text-muted">
+            {tab === 'lista' ? <p>No hay nada para revisar. En tu Mac: <code class="font-mono text-white">npm run todo</code></p> : <p>No hay ofertas en esta lista.</p>}
+          </div>
+        )
+      }
+
+      <p id="estado-global" role="status" class="mt-4 text-center text-sm text-accent"></p>
+
+      <details class="mt-4 rounded-2xl border border-line">
+        <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold"><Icon aria-hidden="true" name="ph:plus" />Agregar una oferta de LinkedIn u otro sitio</summary>
+        <form method="post" action="/api/agregar" class="grid gap-3 border-t border-line p-4 text-sm">
+          <label>Puesto<input class="field" name="titulo" required maxlength="200" /></label>
+          <label>Empresa<input class="field" name="empresa" required maxlength="200" /></label>
+          <label>Enlace (opcional)<input class="field" name="url" type="url" /></label>
+          <label>Texto del aviso<textarea class="field" name="descripcion" rows="6" required maxlength="20000"></textarea></label>
+          <button class="btn btn-primary">Agregar</button>
+          <p class="text-muted">Se puntúa y prepara en la próxima corrida de tu Mac: <code class="font-mono">npm run todo</code></p>
+        </form>
+      </details>
+
+      <div class="mt-4 grid gap-4">
+        {
+          offers.map((o, i) => (
+            <article class="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-6" aria-labelledby={`t${i}`}>
+              <div class="flex items-start justify-between gap-4">
+                <div class="min-w-0">
+                  <p class="text-sm text-muted">{o.empresa}</p>
+                  <h2 id={`t${i}`} class="mt-1 text-lg leading-snug sm:text-xl">{o.titulo}</h2>
+                </div>
+                {o.puntaje !== undefined && (
+                  <p class="shrink-0 rounded-xl border border-line bg-surface-2 px-3 py-2 text-center">
+                    <span class="block font-mono text-xl leading-none font-semibold text-accent">{o.puntaje}</span>
+                    <span class="text-xs text-muted">de 100</span>
+                  </p>
+                )}
+              </div>
+
+              <ul class="mt-3 flex flex-wrap gap-2">
+                <li class="chip"><Icon aria-hidden="true" name="ph:map-pin" />{MODES[o.modalidad] ?? o.modalidad}</li>
+                {o.salario && <li class="chip"><Icon aria-hidden="true" name="ph:money" />{o.salario}</li>}
+                {o.fecha && <li class="chip"><Icon aria-hidden="true" name="ph:calendar-check" />{o.fecha.slice(0, 10)}</li>}
+                {o.estado === 'nueva' && <li class="chip">Pendiente de puntuar</li>}
+              </ul>
+              {o.motivo && <p class="mt-3 text-sm leading-relaxed text-muted">{o.motivo}</p>}
+
+              <form data-card method="post" action="/api/ofertas" class="mt-3">
+                <input type="hidden" name="id" value={o.id} />
+                <input type="hidden" name="ver" value={tab} />
+                {o.mensaje && (
+                  <details class="group border-t border-line" open={i === 0}>
+                    <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">
+                      Mensaje y CV
+                      <Icon aria-hidden="true" name="ph:caret-down" class="group-open:rotate-180" />
+                    </summary>
+                    <p class="text-sm leading-relaxed text-muted">{o.resumen}</p>
+                    <p class="my-2 text-sm"><span class="text-muted">Asunto:</span> {o.asunto}</p>
+                    <label for={`m${i}`} class="sr-only">Mensaje para {o.empresa}</label>
+                    <textarea id={`m${i}`} name="mensaje" rows="9" maxlength="5000" class="field field-sizing-content mb-3 leading-relaxed">{o.mensaje}</textarea>
+                  </details>
+                )}
+
+                <div class="flex flex-wrap gap-2 border-t border-line pt-3">
+                  {o.mensaje && safeHref(o.url) && <a class="btn btn-primary" data-apply={`m${i}`} aria-describedby={`t${i}`} href={safeHref(o.url)} target="_blank" rel="noopener noreferrer">Copiar y abrir<Icon aria-hidden="true" name="ph:arrow-up-right" /></a>}
+                  {!o.mensaje && safeHref(o.url) && <a class="btn btn-ghost" href={safeHref(o.url)} target="_blank" rel="noopener noreferrer">Ver aviso<Icon aria-hidden="true" name="ph:arrow-up-right" /></a>}
+                  {o.mensaje && o.email && <a class="btn btn-primary" data-mail={`m${i}`} href={`mailto:${o.email}?subject=${encodeURIComponent(o.asunto)}&body=${encodeURIComponent(o.mensaje)}`}><Icon aria-hidden="true" name="ph:envelope-simple" />Mail a {o.email}</a>}
+                  {o.tiene_cv && <a class="btn btn-ghost" aria-describedby={`t${i}`} href={`/api/cv?id=${encodeURIComponent(o.id)}`}><Icon aria-hidden="true" name="ph:file-pdf" />Bajar CV</a>}
+                  {o.mensaje && <button type="button" class="btn btn-ghost" data-copy={`m${i}`}><Icon aria-hidden="true" name="ph:copy" /><span>Copiar</span></button>}
+                </div>
+                {o.mensaje && o.email && <p class="mt-2 text-xs text-muted">El mail no lleva el CV: adjuntalo antes de enviar.</p>}
+
+                <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
+                  {o.mensaje && <button class="btn btn-ghost mr-auto" name="accion" value="guardar">Guardar</button>}
+                  {(tab === 'lista' || tab === 'puntuada') && <button class="btn btn-ghost text-muted" name="accion" value="descartada" aria-describedby={`t${i}`}>Descartar</button>}
+                  {tab === 'lista' && <button class="btn btn-accent" name="accion" value="enviada" aria-describedby={`t${i}`}><Icon aria-hidden="true" name="ph:check" />Ya me postulé</button>}
+                  {o.estado === 'puntuada' && !o.pedida && <button class="btn btn-accent" name="accion" value="preparar" aria-describedby={`t${i}`}>Preparar</button>}
+                  {o.pedida && tab === 'puntuada' && <span class="chip">Pedida: falta correr la Mac</span>}
+                  {(tab === 'enviada' || tab === 'descartada') && <button class="btn btn-ghost" name="accion" value="restaurar">Restaurar</button>}
+                </div>
+                <p data-status role="status" class="mt-2 text-sm text-accent"></p>
+              </form>
+            </article>
+          ))
+        }
+      </div>
+    </main>
+    <script>
+      import '../scripts/panel.ts';
+    </script>
+  </body>
+</html>

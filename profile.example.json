@@ -1,0 +1,55 @@
+{
+  "nombre": "Nombre Apellido",
+  "titulo": "Senior Software Engineer",
+  "ubicacion": "Buenos Aires, Argentina",
+  "telefono": "+54 11 0000-0000",
+  "email": "tu@mail.com",
+  "linkedin": "linkedin.com/in/tu-usuario",
+  "ingles": "Nivel bajo: no postular a puestos que exijan inglés conversacional",
+  "resumen": "Dos o tres oraciones sobre tu perfil.",
+  "experiencia": [
+    {
+      "puesto": "Puesto",
+      "empresa": "Empresa",
+      "periodo": "07/2025 - Presente",
+      "logros": [
+        "Qué hiciste y qué resultado tuvo."
+      ]
+    }
+  ],
+  "habilidades": {
+    "Frontend": [
+      "TypeScript",
+      "JavaScript (ES6+)",
+      "React.js",
+      "Next.js",
+      "Redux",
+      "Context API",
+      "GraphQL",
+      "HTML5",
+      "CSS3"
+    ],
+    "Backend": [
+      "Node.js",
+      "Java",
+      "Spring Boot",
+      "Hibernate",
+      "C#",
+      "REST APIs"
+    ],
+    "QA y DevOps": [
+      "Cypress (E2E)",
+      "Testing unitario y de integración",
+      "GitHub Actions",
+      "Docker",
+      "Nginx"
+    ],
+    "Monitoreo": [
+      "New Relic",
+      "Amplitude"
+    ]
+  },
+  "formacion": [
+    "Carrera, Institución, año"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "busquedas": ["react", "frontend", "next.js", "node", "typescript", "javascript", "full stack", "java", "angular", "react native", "backend", "software engineer", "desarrollador", "lead"],
+  "paginas": 6,
+  "diasMaximos": 45,
+  "seniority": ["Semi Senior", "Senior", "Expert"],
+  "pais": "Argentina",
+  "incluirIngles": false,
+  "puntajeMinimo": 50,
+  "porTanda": 10,
+  "modeloPuntaje": "haiku",
+  "modeloRedaccion": "sonnet"
+}
