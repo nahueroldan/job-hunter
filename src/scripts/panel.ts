@@ -42,6 +42,17 @@ function bump(tab: string, by: number) {
   if (count) count.textContent = String(Number(count.textContent) + by);
 }
 
+// La tarjeta se queda en "Enviadas": solo cambia lo que muestra.
+function showFollowUp(form: HTMLFormElement, chosen: HTMLButtonElement) {
+  const answered = chosen.value !== 'corregir';
+  form.querySelectorAll('[aria-pressed]').forEach((b) => b.setAttribute('aria-pressed', String(b === chosen)));
+  form.querySelectorAll<HTMLElement>('[data-solo-enviada]').forEach((el) => (el.hidden = answered));
+  const message = form.querySelector('textarea');
+  if (message) message.readOnly = answered;
+  form.closest('article')!.querySelector('[data-estado]')!.textContent = chosen.textContent;
+  say(form, `Marcada como "${chosen.textContent}".`);
+}
+
 for (const form of document.querySelectorAll<HTMLFormElement>('[data-card]')) {
   form.addEventListener('input', () => {
     dirty.add(form);
@@ -51,10 +62,13 @@ for (const form of document.querySelectorAll<HTMLFormElement>('[data-card]')) {
     event.preventDefault();
     const button = event.submitter as HTMLButtonElement;
     const action = button.value;
-    button.disabled = true;
+    // En seguimiento se bloquea todo el grupo: dos toques seguidos dejarían la pantalla desfasada.
+    const locked = button.hasAttribute('aria-pressed') ? form.querySelectorAll<HTMLButtonElement>('[aria-pressed]') : [button];
+    locked.forEach((b) => (b.disabled = true));
     const ok = await send(form, action);
-    button.disabled = false;
+    locked.forEach((b) => (b.disabled = false));
     if (!ok) return;
+    if (button.hasAttribute('aria-pressed')) return showFollowUp(form, button);
     if (action === 'guardar') return void say(form, 'Guardado.');
     if (action === 'preparar') {
       button.remove();

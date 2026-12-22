@@ -18,6 +18,8 @@ npm run todo           # buscar, puntuar y preparar
 
 Después revisás en el panel, o en la terminal con `npm run revisar` (en la Mac que generó los PDF).
 
+En "Enviadas" podés marcar cada postulación como "Respondieron", "Entrevista" o "Rechazada", y corregirlo (también de vuelta a "Enviada"). Con respuesta cargada no se puede editar, restaurar ni reenviar. No requiere migrar la base.
+
 ## Que la Mac trabaje sola
 
 ```sh

@@ -5,6 +5,7 @@ import { scoreOffers, writeApplication } from "./ai.js";
 import { buildPdf } from "./cv.js";
 import { lock } from "./lock.js";
 import * as pipeline from "./pipeline.js";
+import { SEGUIMIENTO } from "./rules.js";
 import { findEmail, search } from "./sources.js";
 import { insert, load, readJson, reserve, ROOT, save, saveCv, settle, update } from "./store.js";
 
@@ -173,7 +174,9 @@ function estado() {
   const count = {};
   for (const o of all()) count[o.estado] = (count[o.estado] ?? 0) + 1;
   console.table(count);
-  for (const o of byStatus("enviada")) console.log(`${o.fecha.slice(0, 10)}  ${o.empresa} - ${o.titulo}`);
+  for (const o of all().filter((o) => o.estado === "enviada" || SEGUIMIENTO.includes(o.estado))) {
+    console.log(`${o.fecha.slice(0, 10)}  ${o.empresa} - ${o.titulo}${o.estado === "enviada" ? "" : ` (${o.estado})`}`);
+  }
 }
 
 const commands = { todo, buscar, puntuar, preparar, revisar, agregar, estado };
