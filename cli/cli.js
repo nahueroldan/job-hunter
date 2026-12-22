@@ -3,72 +3,73 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { scoreOffers, writeApplication } from "./ai.js";
 import { buildPdf } from "./cv.js";
+import { lock } from "./lock.js";
+import * as pipeline from "./pipeline.js";
 import { findEmail, search } from "./sources.js";
-import { load, readJson, reserve, ROOT, save, saveCv, settle } from "./store.js";
+import { insert, load, readJson, reserve, ROOT, save, saveCv, settle, update } from "./store.js";
 
 const config = readJson("config.json");
+const [name, ...args] = process.argv.slice(2);
+// Los que gastan IA no corren a la vez que el worker. El lock se toma antes de leer la base.
+let held;
+if (["todo", "puntuar", "preparar"].includes(name)) {
+  held = lock(`${ROOT}data/worker.lock`);
+  if (!held) {
+    console.error("El worker está en curso. Probá en unos minutos.");
+    process.exit(1);
+  }
+  process.once("exit", held.release);
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.once(signal, () => {
+      process.exit(1);
+    });
+  }
+}
 const db = await load();
 const all = () => Object.values(db);
 const byStatus = (status) => all().filter((o) => o.estado === status);
 const byScore = (a, b) => b.puntaje - a.puntaje;
 
-async function buscar() {
-  const offers = await search(config);
-  const fresh = offers.filter((o) => !db[o.id]);
-  for (const o of fresh) db[o.id] = { ...o, estado: "nueva" };
-  await save(...fresh.map((o) => db[o.id]));
-  console.log(`${offers.length} ofertas pasan los filtros, ${fresh.length} nuevas.`);
-}
+const deps = {
+  config,
+  log: (text) => console.log(text),
+  now: Date.now,
+  profile: () => readJson("profile.json"),
+  load: async () => db,
+  loadAll: async () => db,
+  openings: async () => all().filter((o) => o.mensaje).slice(-15).map((o) => o.mensaje.slice(0, 90)),
+  insert: async (...offers) => {
+    for (const o of offers) db[o.id] = o;
+    await insert(...offers);
+  },
+  update: async (id, estado, patch, options = {}) => {
+    if (!(await update(id, estado, patch, options))) return false;
+    Object.assign(db[id], patch, { estado: options.to ?? estado });
+    for (const key of options.remove ?? []) delete db[id][key];
+    return true;
+  },
+  beat: () => held?.beat(),
+  saveCv,
+  search,
+  scoreOffers,
+  writeApplication,
+  buildPdf,
+  onPrepare: (o) => console.log(`Preparando: ${o.titulo} (${o.empresa})`),
+  onFail: (e) => console.error(`  Falló, se reintenta la próxima: ${e.message}`),
+};
+
+const buscar = () => pipeline.buscar(deps);
 
 async function puntuar() {
-  const pending = byStatus("nueva");
-  const profile = readJson("profile.json");
-  const failed = [];
-  for (let i = 0; i < pending.length; i += 8) {
-    const batch = pending.slice(i, i + 8);
-    try {
-      for (const r of await scoreOffers(config.modeloPuntaje, profile, batch)) {
-        if (!batch.some((o) => o.id === r.id)) continue;
-        Object.assign(db[r.id], { puntaje: r.puntaje, motivo: r.motivo, estado: "puntuada" });
-      }
-      await save(...batch.map((o) => db[o.id]));
-    } catch (e) {
-      failed.push(e.message);
-    }
-    console.log(`Puntuadas ${Math.min(i + 8, pending.length)}/${pending.length}`);
-  }
-  if (failed.length) console.log(`Fallaron ${failed.length} lotes (se reintentan la próxima): ${failed[0]}`);
+  const { failed } = await pipeline.puntuar(deps);
+  if (failed.length) console.log(`Fallaron ${failed.length} lotes (se reintentan la próxima): ${failed[0].message}`);
   const good = byStatus("puntuada").filter((o) => o.puntaje >= config.puntajeMinimo);
   console.log(`${good.length} ofertas con ${config.puntajeMinimo} puntos o más sin preparar.`);
 }
 
 async function preparar() {
-  const profile = readJson("profile.json");
-  // Las pedidas desde el panel y las cargadas a mano se preparan sin mirar el puntaje.
-  const wanted = (o) => o.pedida || o.modalidad === "manual";
-  const queue = byStatus("puntuada")
-    .filter((o) => wanted(o) || o.puntaje >= config.puntajeMinimo)
-    .sort((a, b) => Number(wanted(b)) - Number(wanted(a)) || byScore(a, b))
-    .slice(0, config.porTanda);
-  const openings = all().filter((o) => o.mensaje).slice(-15).map((o) => o.mensaje.slice(0, 90));
-  let ready = 0;
-  for (const offer of queue) {
-    console.log(`Preparando: ${offer.titulo} (${offer.empresa})`);
-    try {
-      const draft = await writeApplication(config.modeloRedaccion, profile, offer, openings);
-      const pdf = await buildPdf(profile, offer.id, draft);
-      Object.assign(offer, { asunto: draft.asunto, mensaje: draft.mensaje, resumen: draft.resumen, pdf, estado: "lista" });
-      openings.push(draft.mensaje.slice(0, 90));
-      // El CV primero: si falla, la oferta sigue `puntuada` y se vuelve a preparar.
-      await saveCv(offer.id, pdf);
-      await save(offer);
-      ready++;
-    } catch (e) {
-      offer.estado = "puntuada";
-      console.error(`  Falló, se reintenta la próxima: ${e.message}`);
-    }
-  }
-  console.log(`${ready} postulaciones listas.`);
+  const { done } = await pipeline.preparar(deps);
+  console.log(`${done} postulaciones listas.`);
 }
 
 async function todo() {
@@ -176,7 +177,6 @@ function estado() {
 }
 
 const commands = { todo, buscar, puntuar, preparar, revisar, agregar, estado };
-const [name, ...args] = process.argv.slice(2);
 if (!commands[name]) {
   console.log(`Comandos: ${Object.keys(commands).join(", ")}`);
   process.exit(1);

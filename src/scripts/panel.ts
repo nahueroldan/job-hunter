@@ -58,7 +58,11 @@ for (const form of document.querySelectorAll<HTMLFormElement>('[data-card]')) {
     if (action === 'guardar') return void say(form, 'Guardado.');
     if (action === 'preparar') {
       button.remove();
-      return void say(form, 'Pedida: se prepara en la próxima corrida de tu Mac.');
+      return void say(form, 'Pedida: tu Mac la prepara sola.');
+    }
+    if (action === 'reintentar') {
+      button.remove();
+      return void say(form, 'Tu Mac la vuelve a intentar.');
     }
     const from = (form.elements.namedItem('ver') as HTMLInputElement).value;
     // Restaurar un envío sin confirmar la deja en la misma lista.

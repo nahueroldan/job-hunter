@@ -1,7 +1,8 @@
 ---
 import { Icon } from 'astro-icon/components';
+import config from '../../config.json';
 import { getDb } from '../lib/db';
-import { TABS, countByTab, listOffers, safeHref, type Tab } from '../lib/offers';
+import { TABS, countByTab, listOffers, safeHref, workerStatus, type Tab } from '../lib/offers';
 import '../styles/global.css';
 
 const asked = Astro.url.searchParams.get('ver') ?? 'lista';
@@ -63,13 +64,15 @@ const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'R
           <label>Enlace (opcional)<input class="field" name="url" type="url" /></label>
           <label>Texto del aviso<textarea class="field" name="descripcion" rows="6" required maxlength="20000"></textarea></label>
           <button class="btn btn-primary">Agregar</button>
-          <p class="text-muted">Se puntúa y prepara en la próxima corrida de tu Mac: <code class="font-mono">npm run todo</code></p>
+          <p class="text-muted">Tu Mac la puntúa y prepara sola cuando está encendida.</p>
         </form>
       </details>
 
       <div class="mt-4 grid gap-4">
         {
-          offers.map((o, i) => (
+          offers.map((o, i) => {
+            const work = workerStatus(o, config.puntajeMinimo);
+            return (
             <article class="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-6" aria-labelledby={`t${i}`}>
               <div class="flex items-start justify-between gap-4">
                 <div class="min-w-0">
@@ -88,7 +91,8 @@ const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'R
                 <li class="chip"><Icon aria-hidden="true" name="ph:map-pin" />{MODES[o.modalidad] ?? o.modalidad}</li>
                 {o.salario && <li class="chip"><Icon aria-hidden="true" name="ph:money" />{o.salario}</li>}
                 {o.fecha && <li class="chip"><Icon aria-hidden="true" name="ph:calendar-check" />{o.fecha.slice(0, 10)}</li>}
-                {o.estado === 'nueva' && <li class="chip">Pendiente de puntuar</li>}
+                {work === 'procesando' && <li class="chip">Procesando (tu Mac)</li>}
+                {work === 'fallida' && <li class="chip">Falló al {o.estado === 'nueva' ? 'puntuar' : 'preparar'} tras {o.intentos} intentos</li>}
                 {o.estado === 'enviando' && <li class="chip">Envío sin confirmar: revisá los Enviados de Gmail</li>}
               </ul>
               {o.motivo && <p class="mt-3 text-sm leading-relaxed text-muted">{o.motivo}</p>}
@@ -122,13 +126,14 @@ const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'R
                   {(tab === 'lista' || tab === 'puntuada') && <button class="btn btn-ghost text-muted" name="accion" value="descartada" aria-describedby={`t${i}`}>Descartar</button>}
                   {tab === 'lista' && <button class="btn btn-accent" name="accion" value="enviada" aria-describedby={`t${i}`}><Icon aria-hidden="true" name="ph:check" />Ya me postulé</button>}
                   {o.estado === 'puntuada' && !o.pedida && <button class="btn btn-accent" name="accion" value="preparar" aria-describedby={`t${i}`}>Preparar</button>}
-                  {o.pedida && tab === 'puntuada' && <span class="chip">Pedida: falta correr la Mac</span>}
+                  {work === 'fallida' && <button class="btn btn-accent" name="accion" value="reintentar" aria-describedby={`t${i}`}>Reintentar</button>}
                   {(tab === 'enviada' || tab === 'descartada' || o.estado === 'enviando') && <button class="btn btn-ghost" name="accion" value="restaurar">Restaurar</button>}
                 </div>
                 <p data-status role="status" class="mt-2 text-sm text-accent"></p>
               </form>
             </article>
-          ))
+            );
+          })
         }
       </div>
     </main>
