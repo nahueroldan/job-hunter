@@ -2,7 +2,7 @@
 import { Icon } from 'astro-icon/components';
 import config from '../../config.json';
 import { getDb } from '../lib/db';
-import { TABS, countByTab, listOffers, safeHref, workerStatus, type Tab } from '../lib/offers';
+import { ENVIADAS, TABS, countByTab, listOffers, safeHref, workerStatus, type Tab } from '../lib/offers';
 import '../styles/global.css';
 
 const asked = Astro.url.searchParams.get('ver') ?? 'lista';
@@ -40,7 +40,7 @@ const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'R
           Object.entries(TABS).map(([key, label]) => (
             <a href={`/?ver=${key}`} aria-current={key === tab ? 'page' : undefined} class="flex min-h-11 flex-col items-center justify-center rounded-xl px-1 py-1 text-xs sm:flex-row sm:gap-2 sm:text-sm font-semibold text-muted transition-colors duration-300 hover:text-white aria-[current=page]:bg-surface-2 aria-[current=page]:text-white">
               {label}
-              <span data-count={key} class="font-mono text-xs text-accent">{(counts[key] ?? 0) + (key === 'puntuada' ? (counts.nueva ?? 0) : 0) + (key === 'lista' ? (counts.enviando ?? 0) : 0)}</span>
+              <span data-count={key} class="font-mono text-xs text-accent">{(key === 'enviada' ? Object.keys(ENVIADAS) : [key]).reduce((n, e) => n + (counts[e] ?? 0), 0) + (key === 'puntuada' ? (counts.nueva ?? 0) : 0) + (key === 'lista' ? (counts.enviando ?? 0) : 0)}</span>
             </a>
           ))
         }
@@ -72,6 +72,8 @@ const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'R
         {
           offers.map((o, i) => {
             const work = workerStatus(o, config.puntajeMinimo);
+            // Con respuesta ya cargada solo se puede cambiar el seguimiento: ni editar ni restaurar.
+            const answered = tab === 'enviada' && o.estado !== 'enviada';
             return (
             <article class="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-6" aria-labelledby={`t${i}`}>
               <div class="flex items-start justify-between gap-4">
@@ -93,6 +95,7 @@ const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'R
                 {o.fecha && <li class="chip"><Icon aria-hidden="true" name="ph:calendar-check" />{o.fecha.slice(0, 10)}</li>}
                 {work === 'procesando' && <li class="chip">Procesando (tu Mac)</li>}
                 {work === 'fallida' && <li class="chip">Falló al {o.estado === 'nueva' ? 'puntuar' : 'preparar'} tras {o.intentos} intentos</li>}
+                {tab === 'enviada' && <li class="chip text-accent" data-estado>{ENVIADAS[o.estado]}</li>}
                 {o.estado === 'enviando' && <li class="chip">Envío sin confirmar: revisá los Enviados de Gmail</li>}
               </ul>
               {o.motivo && <p class="mt-3 text-sm leading-relaxed text-muted">{o.motivo}</p>}
@@ -109,7 +112,7 @@ const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'R
                     <p class="text-sm leading-relaxed text-muted">{o.resumen}</p>
                     <p class="my-2 text-sm"><span class="text-muted">Asunto:</span> {o.asunto}</p>
                     <label for={`m${i}`} class="sr-only">Mensaje para {o.empresa}</label>
-                    <textarea id={`m${i}`} name="mensaje" rows="9" maxlength="5000" class="field field-sizing-content mb-3 leading-relaxed">{o.mensaje}</textarea>
+                    <textarea id={`m${i}`} name="mensaje" rows="9" maxlength="5000" class="field field-sizing-content mb-3 leading-relaxed" readonly={answered}>{o.mensaje}</textarea>
                   </details>
                 )}
 
@@ -121,13 +124,24 @@ const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'R
                   {o.mensaje && <button type="button" class="btn btn-ghost" data-copy={`m${i}`}><Icon aria-hidden="true" name="ph:copy" /><span>Copiar</span></button>}
                 </div>
 
+                {tab === 'enviada' && (
+                  <fieldset class="mt-3 border-t border-line pt-3">
+                    <legend class="sr-only">Seguimiento de {o.titulo} en {o.empresa}</legend>
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {Object.entries(ENVIADAS).map(([value, label]) => (
+                        <button class="btn btn-ghost aria-pressed:border-accent aria-pressed:bg-surface-2 aria-pressed:text-accent" name="accion" value={value} aria-pressed={o.estado === value ? 'true' : 'false'}>{label}</button>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+
                 <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
-                  {o.mensaje && <button class="btn btn-ghost mr-auto" name="accion" value="guardar">Guardar</button>}
+                  {o.mensaje && <button class="btn btn-ghost mr-auto" name="accion" value="guardar" data-solo-enviada hidden={answered}>Guardar</button>}
                   {(tab === 'lista' || tab === 'puntuada') && <button class="btn btn-ghost text-muted" name="accion" value="descartada" aria-describedby={`t${i}`}>Descartar</button>}
                   {tab === 'lista' && <button class="btn btn-accent" name="accion" value="enviada" aria-describedby={`t${i}`}><Icon aria-hidden="true" name="ph:check" />Ya me postulé</button>}
                   {o.estado === 'puntuada' && !o.pedida && <button class="btn btn-accent" name="accion" value="preparar" aria-describedby={`t${i}`}>Preparar</button>}
                   {work === 'fallida' && <button class="btn btn-accent" name="accion" value="reintentar" aria-describedby={`t${i}`}>Reintentar</button>}
-                  {(tab === 'enviada' || tab === 'descartada' || o.estado === 'enviando') && <button class="btn btn-ghost" name="accion" value="restaurar">Restaurar</button>}
+                  {(tab === 'enviada' || tab === 'descartada' || o.estado === 'enviando') && <button class="btn btn-ghost" name="accion" value="restaurar" data-solo-enviada hidden={answered}>Restaurar</button>}
                 </div>
                 <p data-status role="status" class="mt-2 text-sm text-accent"></p>
               </form>

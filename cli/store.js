@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { SEGUIMIENTO } from "./rules.js";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const readJson = (path) => JSON.parse(readFileSync(`${ROOT}${path}`, "utf8"));
@@ -31,15 +32,15 @@ export async function openings() {
   return rows.map((r) => r.inicio);
 }
 
-/** No pisa lo que ya se cerró desde el panel (enviada o descartada) ni un envío en curso. */
+/** No pisa lo que ya se cerró desde el panel (enviada, con respuesta o descartada) ni un envío en curso. */
 export async function save(...offers) {
   const sql = client();
   for (const { estado, ...data } of offers) {
     await sql.query(
       `INSERT INTO ofertas (id, estado, data) VALUES ($1, $2, $3::jsonb)
        ON CONFLICT (id) DO UPDATE SET estado = EXCLUDED.estado, data = EXCLUDED.data, actualizado = now()
-       WHERE ofertas.estado NOT IN ('enviada', 'descartada', 'enviando')`,
-      [data.id, estado, JSON.stringify(data)],
+       WHERE ofertas.estado NOT IN ('enviada', 'descartada', 'enviando') AND ofertas.estado <> ALL($4::text[])`,
+      [data.id, estado, JSON.stringify(data), SEGUIMIENTO],
     );
   }
 }

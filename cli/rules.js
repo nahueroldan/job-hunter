@@ -1,6 +1,9 @@
 // Reglas compartidas entre el worker de la Mac y el panel. Sin dependencias.
 export const MAX_INTENTOS = 3;
 
+// Respuestas a una postulación ya enviada. Se marcan desde el panel.
+export const SEGUIMIENTO = ["respondida", "entrevista", "rechazada"];
+
 // Minutos hasta el próximo intento. Separados para no gastar los tres durante un corte o sin cuota.
 // El último es solo el margen para que termine antes de mostrarse como fallida.
 const ESPERAS = [30, 360, 15];
