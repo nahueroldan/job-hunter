@@ -1,0 +1,12 @@
+{
+  "busquedas": ["react", "frontend", "next.js", "node", "typescript", "full stack", "java"],
+  "paginas": 2,
+  "diasMaximos": 45,
+  "seniority": ["Semi Senior", "Senior", "Expert"],
+  "pais": "Argentina",
+  "incluirIngles": false,
+  "puntajeMinimo": 50,
+  "porTanda": 10,
+  "modeloPuntaje": "haiku",
+  "modeloRedaccion": "sonnet"
+}
