@@ -7,6 +7,7 @@
   "incluirIngles": false,
   "puntajeMinimo": 50,
   "porTanda": 10,
+  "llamadasPorDia": 40,
   "modeloPuntaje": "haiku",
   "modeloRedaccion": "sonnet"
 }

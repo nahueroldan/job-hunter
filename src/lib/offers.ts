@@ -1,3 +1,4 @@
+import { fallida, porPreparar } from '../../cli/rules.js';
 import type { Db } from './db.ts';
 
 export const TABS = { lista: 'Para revisar', puntuada: 'Otras', enviada: 'Enviadas', descartada: 'Descartadas' } as const;
@@ -19,7 +20,15 @@ export interface Offer {
   resumen: string;
   fecha?: string;
   pedida?: boolean;
+  intentos?: number;
+  proximoIntento?: string;
   tiene_cv: boolean;
+}
+
+/** Qué está haciendo el worker de la Mac con la oferta. null: no le toca. */
+export function workerStatus(o: Offer, minimo: number, ahora = Date.now()): 'procesando' | 'fallida' | null {
+  if (o.estado !== 'nueva' && !(o.estado === 'puntuada' && porPreparar(o, minimo))) return null;
+  return fallida(o, ahora) ? 'fallida' : 'procesando';
 }
 
 export async function listOffers(db: Db, tab: Tab): Promise<Offer[]> {
@@ -37,7 +46,7 @@ export async function countByTab(db: Db): Promise<Record<string, number>> {
   return Object.fromEntries(rows.map((r) => [r.estado, Number(r.n)]));
 }
 
-const ACTIONS: Record<string, string | null> = { guardar: null, preparar: null, enviada: 'enviada', descartada: 'descartada', restaurar: 'restaurar' };
+const ACTIONS: Record<string, string | null> = { guardar: null, preparar: null, reintentar: null, enviada: 'enviada', descartada: 'descartada', restaurar: 'restaurar' };
 
 export type ActionResult = 'ok' | 'invalida' | 'no_encontrada' | 'en_envio';
 
@@ -47,17 +56,19 @@ export async function applyAction(db: Db, id: string, action: string, message: s
   const patch: Record<string, string | boolean> = {};
   if (message !== null) patch.mensaje = message.replace(/\r\n/g, '\n').slice(0, 5000);
   if (action === 'preparar') patch.pedida = true;
+  // Pedirlo de nuevo reinicia la cuenta de intentos del worker.
+  const reset = action === 'preparar' || action === 'reintentar' ? ['intentos', 'proximoIntento'] : [];
   if (status === 'enviada') patch.fecha = new Date().toISOString();
   // Restaurar vuelve a "Para revisar" solo si ya tenía mensaje; si no, a "Otras".
   const rows = await db.query(
     `UPDATE ofertas SET estado = CASE
          WHEN $2::text = 'restaurar' THEN (CASE WHEN data ? 'mensaje' THEN 'lista' ELSE 'puntuada' END)
          ELSE COALESCE($2::text, estado) END,
-       data = data || $3::jsonb,
+       data = (data - $4::text[]) || $3::jsonb,
          -- Guardar un envío sin confirmar no reinicia la espera de 5 minutos.
          actualizado = CASE WHEN estado = 'enviando' THEN actualizado ELSE now() END
      WHERE id = $1 AND (estado <> 'enviando' OR actualizado < now() - interval '5 minutes') RETURNING id`,
-    [id, status, JSON.stringify(patch)],
+    [id, status, JSON.stringify(patch), reset],
   );
   if (rows.length) return 'ok';
   // Un envío reciente no se toca: cambiarle el estado permitiría mandarlo dos veces.

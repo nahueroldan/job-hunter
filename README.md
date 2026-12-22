@@ -18,6 +18,16 @@ npm run todo           # buscar, puntuar y preparar
 
 Después revisás en el panel, o en la terminal con `npm run revisar` (en la Mac que generó los PDF).
 
+## Que la Mac trabaje sola
+
+```sh
+npm run worker             # una pasada: puntúa y prepara lo pendiente
+npm run worker:install     # la repite al iniciar sesión y cada 15 minutos (LaunchAgent)
+npm run worker:uninstall
+```
+
+Cargás la oferta en el panel y aparece como "Procesando (tu Mac)". Sin nada pendiente no llama a la IA. Cada oferta tiene 3 intentos (con 30 minutos y 6 horas de espera); después queda como fallida con un botón "Reintentar". Busca ofertas nuevas los días hábiles a las 9, 14 y 19 (hora local), una vez por franja; si la Mac estaba dormida, una sola vez al despertar. Si la búsqueda falla se reintenta, hasta 3 veces por franja. El worker hace como mucho `llamadasPorDia` llamadas a la IA por día (`config.json`); los comandos manuales no tienen tope y no corren mientras el worker está en curso. `npm run worker -- --buscar` la fuerza. El log está en `~/Library/Logs/job-hunter/worker.log`. Reinstalalo si movés la carpeta o cambia la ruta de `node` o `claude`.
+
 ## Enviar postulaciones
 
 En las ofertas con mail, "Enviar postulación" manda desde el servidor el mensaje que ves, con el asunto y el CV guardados en la base, previa confirmación. Requiere `GMAIL_USER` y `GMAIL_APP_PASSWORD` (una [contraseña de aplicación](https://myaccount.google.com/apppasswords)) en las variables del proyecto en Vercel.

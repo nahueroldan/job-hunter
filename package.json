@@ -18,6 +18,9 @@
     "preparar": "node --env-file-if-exists=.env cli/cli.js preparar",
     "revisar": "node --env-file-if-exists=.env cli/cli.js revisar",
     "agregar": "node --env-file-if-exists=.env cli/cli.js agregar",
+    "worker": "node --env-file-if-exists=.env cli/worker.js",
+    "worker:install": "sh scripts/install-worker.sh",
+    "worker:uninstall": "sh scripts/uninstall-worker.sh",
     "estado": "node --env-file-if-exists=.env cli/cli.js estado"
   },
   "dependencies": {
