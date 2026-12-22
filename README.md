@@ -13,7 +13,7 @@ Dos partes sobre la misma base Neon:
 npm install
 cp .env.example .env   # completar DATABASE_URL
 npm run db:migrate
-npm run buscar && npm run puntuar && npm run preparar
+npm run todo           # buscar, puntuar y preparar
 ```
 
 Después revisás en el panel, o en la terminal con `npm run revisar` (es la única forma de mandar mail con el CV adjunto, y solo en la Mac que generó los PDF).

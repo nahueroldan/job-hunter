@@ -1,6 +1,6 @@
 {
-  "busquedas": ["react", "frontend", "next.js", "node", "typescript", "full stack", "java"],
-  "paginas": 2,
+  "busquedas": ["react", "frontend", "next.js", "node", "typescript", "javascript", "full stack", "java", "angular", "react native", "backend", "software engineer", "desarrollador", "lead"],
+  "paginas": 6,
   "diasMaximos": 45,
   "seniority": ["Semi Senior", "Senior", "Expert"],
   "pais": "Argentina",

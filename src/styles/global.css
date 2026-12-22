@@ -34,6 +34,8 @@
   .btn-accent:hover { opacity: 0.88; }
   .btn-ghost { border-color: var(--color-line); }
   .btn-ghost:hover { background: var(--color-surface-2); }
+  /* Borde con contraste 3:1 sobre la tarjeta (WCAG 1.4.11). */
+  .field { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid #767676; border-radius: 8px; background: #000; font-size: 16px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--color-line); border-radius: 9999px; font-size: 12px; color: var(--color-muted); }
 }
 

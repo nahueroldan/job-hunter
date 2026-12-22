@@ -23,43 +23,65 @@ async function buscar() {
 async function puntuar() {
   const pending = byStatus("nueva");
   const profile = readJson("profile.json");
+  const failed = [];
   for (let i = 0; i < pending.length; i += 8) {
     const batch = pending.slice(i, i + 8);
-    for (const r of await scoreOffers(config.modeloPuntaje, profile, batch)) {
-      if (!batch.some((o) => o.id === r.id)) continue;
-      Object.assign(db[r.id], { puntaje: r.puntaje, motivo: r.motivo, estado: "puntuada" });
+    try {
+      for (const r of await scoreOffers(config.modeloPuntaje, profile, batch)) {
+        if (!batch.some((o) => o.id === r.id)) continue;
+        Object.assign(db[r.id], { puntaje: r.puntaje, motivo: r.motivo, estado: "puntuada" });
+      }
+      await save(...batch.map((o) => db[o.id]));
+    } catch (e) {
+      failed.push(e.message);
     }
-    await save(...batch.map((o) => db[o.id]));
     console.log(`Puntuadas ${Math.min(i + 8, pending.length)}/${pending.length}`);
   }
+  if (failed.length) console.log(`Fallaron ${failed.length} lotes (se reintentan la próxima): ${failed[0]}`);
   const good = byStatus("puntuada").filter((o) => o.puntaje >= config.puntajeMinimo);
-  console.log(`${good.length} ofertas con ${config.puntajeMinimo} puntos o más.`);
+  console.log(`${good.length} ofertas con ${config.puntajeMinimo} puntos o más sin preparar.`);
 }
 
 async function preparar() {
   const profile = readJson("profile.json");
+  // Las pedidas desde el panel y las cargadas a mano se preparan sin mirar el puntaje.
+  const wanted = (o) => o.pedida || o.modalidad === "manual";
   const queue = byStatus("puntuada")
-    .filter((o) => o.puntaje >= config.puntajeMinimo)
-    .sort(byScore)
+    .filter((o) => wanted(o) || o.puntaje >= config.puntajeMinimo)
+    .sort((a, b) => Number(wanted(b)) - Number(wanted(a)) || byScore(a, b))
     .slice(0, config.porTanda);
   const openings = all().filter((o) => o.mensaje).slice(-15).map((o) => o.mensaje.slice(0, 90));
+  let ready = 0;
   for (const offer of queue) {
     console.log(`Preparando: ${offer.titulo} (${offer.empresa})`);
-    const draft = await writeApplication(config.modeloRedaccion, profile, offer, openings);
-    const pdf = await buildPdf(profile, offer.id, draft);
-    Object.assign(offer, { asunto: draft.asunto, mensaje: draft.mensaje, resumen: draft.resumen, pdf, estado: "lista" });
-    openings.push(draft.mensaje.slice(0, 90));
-    // El CV primero: si falla, la oferta sigue `puntuada` y se vuelve a preparar.
-    await saveCv(offer.id, pdf);
-    await save(offer);
+    try {
+      const draft = await writeApplication(config.modeloRedaccion, profile, offer, openings);
+      const pdf = await buildPdf(profile, offer.id, draft);
+      Object.assign(offer, { asunto: draft.asunto, mensaje: draft.mensaje, resumen: draft.resumen, pdf, estado: "lista" });
+      openings.push(draft.mensaje.slice(0, 90));
+      // El CV primero: si falla, la oferta sigue `puntuada` y se vuelve a preparar.
+      await saveCv(offer.id, pdf);
+      await save(offer);
+      ready++;
+    } catch (e) {
+      offer.estado = "puntuada";
+      console.error(`  Falló, se reintenta la próxima: ${e.message}`);
+    }
   }
-  console.log(`${queue.length} postulaciones listas. Seguí con: npm run revisar`);
+  console.log(`${ready} postulaciones listas.`);
+}
+
+async function todo() {
+  await buscar();
+  await puntuar();
+  await preparar();
 }
 
 function editText(text) {
   const file = `${ROOT}data/mensaje.txt`;
   writeFileSync(file, text);
-  execFileSync(process.env.EDITOR ?? "nano", [file], { stdio: "inherit" });
+  const [editor, ...flags] = (process.env.EDITOR ?? "nano").split(" ");
+  execFileSync(editor, [...flags, file], { stdio: "inherit" });
   return readFileSync(file, "utf8").trim();
 }
 
@@ -141,7 +163,7 @@ function estado() {
   for (const o of byStatus("enviada")) console.log(`${o.fecha.slice(0, 10)}  ${o.empresa} - ${o.titulo}`);
 }
 
-const commands = { buscar, puntuar, preparar, revisar, agregar, estado };
+const commands = { todo, buscar, puntuar, preparar, revisar, agregar, estado };
 const [name, ...args] = process.argv.slice(2);
 if (!commands[name]) {
   console.log(`Comandos: ${Object.keys(commands).join(", ")}`);

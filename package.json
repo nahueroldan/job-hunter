@@ -12,6 +12,7 @@
     "test": "node --test",
     "prepare": "git config core.hooksPath .githooks || true",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+    "todo": "node --env-file-if-exists=.env cli/cli.js todo",
     "buscar": "node --env-file-if-exists=.env cli/cli.js buscar",
     "puntuar": "node --env-file-if-exists=.env cli/cli.js puntuar",
     "preparar": "node --env-file-if-exists=.env cli/cli.js preparar",

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isAllowed, verifiedEmail } from "../src/lib/auth.ts";
 import { reject } from "../src/lib/guard.ts";
-import { applyAction, safeHref } from "../src/lib/offers.ts";
+import { addOffer, applyAction, safeHref } from "../src/lib/offers.ts";
 
 const url = new URL("https://panel.test/");
 const db = (email) => ({ query: async () => (email ? [{ email }] : []) });
@@ -39,8 +39,10 @@ test("el id_token exige emisor, audiencia, vigencia y email verificado", () => {
 
 test("acciones desconocidas no tocan la base y solo se enlazan URLs web", async () => {
   const fail = { query: async () => assert.fail("no debe consultar") };
-  assert.equal(await applyAction(fail, "1", "borrar", null), false);
-  assert.equal(await applyAction(fail, "1", "toString", null), false);
+  assert.equal(await applyAction(fail, "1", "borrar", null), "invalida");
+  assert.equal(await applyAction(fail, "1", "toString", null), "invalida");
+  assert.equal(await applyAction({ query: async () => [] }, "no", "enviada", null), "no_encontrada");
+  assert.equal(await addOffer(fail, { titulo: " ", empresa: "x", url: "", descripcion: "y" }), false);
   assert.equal(safeHref("javascript:alert(1)"), null);
   assert.equal(safeHref("https://a.com"), "https://a.com");
 });

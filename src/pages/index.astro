@@ -34,12 +34,12 @@ const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'R
       <h1 class="text-fade text-center text-4xl leading-tight tracking-tight sm:text-5xl">Postulaciones</h1>
       <p class="mx-auto mt-3 max-w-md text-center text-sm text-muted">Revisá el mensaje, bajá el CV y marcá lo que mandaste.</p>
 
-      <nav aria-label="Listas" class="mx-auto mt-8 grid max-w-md grid-cols-3 gap-1 rounded-2xl border border-line p-1">
+      <nav aria-label="Listas" class="mx-auto mt-8 grid max-w-lg grid-cols-4 gap-1 rounded-2xl border border-line p-1">
         {
           Object.entries(TABS).map(([key, label]) => (
             <a href={`/?ver=${key}`} aria-current={key === tab ? 'page' : undefined} class="flex min-h-11 flex-col items-center justify-center rounded-xl px-1 py-1 text-xs sm:flex-row sm:gap-2 sm:text-sm font-semibold text-muted transition-colors duration-300 hover:text-white aria-[current=page]:bg-surface-2 aria-[current=page]:text-white">
               {label}
-              <span class="font-mono text-xs text-accent">{counts[key] ?? 0}</span>
+              <span data-count={key} class="font-mono text-xs text-accent">{(counts[key] ?? 0) + (key === 'puntuada' ? (counts.nueva ?? 0) : 0)}</span>
             </a>
           ))
         }
@@ -47,64 +47,85 @@ const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'R
 
       {
         offers.length === 0 && (
-          <div class="mt-8 overflow-hidden rounded-2xl border border-line bg-surface">
-            <p class="border-b border-line px-4 py-3 text-sm text-muted">No hay nada en esta lista. Para traer ofertas, en tu Mac:</p>
-            <pre class="overflow-x-auto p-4 font-mono text-xs leading-6"><span class="text-accent">$ </span>npm run buscar && npm run puntuar && npm run preparar</pre>
+          <div class="mt-8 rounded-2xl border border-line bg-surface p-4 text-sm text-muted">
+            {tab === 'lista' ? <p>No hay nada para revisar. En tu Mac: <code class="font-mono text-white">npm run todo</code></p> : <p>No hay ofertas en esta lista.</p>}
           </div>
         )
       }
 
-      <div class="mt-8 grid gap-4">
+      <p id="estado-global" role="status" class="mt-4 text-center text-sm text-accent"></p>
+
+      <details class="mt-4 rounded-2xl border border-line">
+        <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold"><Icon aria-hidden="true" name="ph:plus" />Agregar una oferta de LinkedIn u otro sitio</summary>
+        <form method="post" action="/api/agregar" class="grid gap-3 border-t border-line p-4 text-sm">
+          <label>Puesto<input class="field" name="titulo" required maxlength="200" /></label>
+          <label>Empresa<input class="field" name="empresa" required maxlength="200" /></label>
+          <label>Enlace (opcional)<input class="field" name="url" type="url" /></label>
+          <label>Texto del aviso<textarea class="field" name="descripcion" rows="6" required maxlength="20000"></textarea></label>
+          <button class="btn btn-primary">Agregar</button>
+          <p class="text-muted">Se puntúa y prepara en la próxima corrida de tu Mac: <code class="font-mono">npm run todo</code></p>
+        </form>
+      </details>
+
+      <div class="mt-4 grid gap-4">
         {
           offers.map((o, i) => (
-            <article class="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-6">
+            <article class="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-6" aria-labelledby={`t${i}`}>
               <div class="flex items-start justify-between gap-4">
                 <div class="min-w-0">
                   <p class="text-sm text-muted">{o.empresa}</p>
-                  <h2 class="mt-1 text-xl leading-snug">{o.titulo}</h2>
+                  <h2 id={`t${i}`} class="mt-1 text-lg leading-snug sm:text-xl">{o.titulo}</h2>
                 </div>
-                <p class="shrink-0 rounded-xl border border-line bg-surface-2 px-3 py-2 text-center">
-                  <span class="block font-mono text-xl leading-none font-semibold text-accent">{o.puntaje}</span>
-                  <span class="text-xs text-muted">de 100</span>
-                </p>
+                {o.puntaje !== undefined && (
+                  <p class="shrink-0 rounded-xl border border-line bg-surface-2 px-3 py-2 text-center">
+                    <span class="block font-mono text-xl leading-none font-semibold text-accent">{o.puntaje}</span>
+                    <span class="text-xs text-muted">de 100</span>
+                  </p>
+                )}
               </div>
 
-              <ul class="mt-4 flex flex-wrap gap-2">
+              <ul class="mt-3 flex flex-wrap gap-2">
                 <li class="chip"><Icon aria-hidden="true" name="ph:map-pin" />{MODES[o.modalidad] ?? o.modalidad}</li>
                 {o.salario && <li class="chip"><Icon aria-hidden="true" name="ph:money" />{o.salario}</li>}
                 {o.fecha && <li class="chip"><Icon aria-hidden="true" name="ph:calendar-check" />{o.fecha.slice(0, 10)}</li>}
+                {o.estado === 'nueva' && <li class="chip">Pendiente de puntuar</li>}
               </ul>
-              <p class="mt-4 text-sm leading-relaxed text-muted">{o.motivo}</p>
+              {o.motivo && <p class="mt-3 text-sm leading-relaxed text-muted">{o.motivo}</p>}
 
-              <details class="group mt-4 border-t border-line">
-                <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">
-                  Resumen del CV y asunto
-                  <Icon aria-hidden="true" name="ph:caret-down" class="group-open:rotate-180" />
-                </summary>
-                <p class="text-sm leading-relaxed text-muted">{o.resumen}</p>
-                <p class="mt-2 mb-3 text-sm"><span class="text-muted">Asunto:</span> {o.asunto}</p>
-              </details>
-
-              <form method="post" action="/api/ofertas" class="border-t border-line pt-4">
+              <form data-card method="post" action="/api/ofertas" class="mt-3">
                 <input type="hidden" name="id" value={o.id} />
-                <label for={`m${i}`} class="text-sm font-semibold">Mensaje</label>
-                <textarea id={`m${i}`} name="mensaje" rows="9" class="mt-2 block field-sizing-content w-full rounded-lg border border-line bg-black p-3 text-sm leading-relaxed">{o.mensaje}</textarea>
+                <input type="hidden" name="ver" value={tab} />
+                {o.mensaje && (
+                  <details class="group border-t border-line" open={i === 0}>
+                    <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">
+                      Mensaje y CV
+                      <Icon aria-hidden="true" name="ph:caret-down" class="group-open:rotate-180" />
+                    </summary>
+                    <p class="text-sm leading-relaxed text-muted">{o.resumen}</p>
+                    <p class="my-2 text-sm"><span class="text-muted">Asunto:</span> {o.asunto}</p>
+                    <label for={`m${i}`} class="sr-only">Mensaje para {o.empresa}</label>
+                    <textarea id={`m${i}`} name="mensaje" rows="9" maxlength="5000" class="field field-sizing-content mb-3 leading-relaxed">{o.mensaje}</textarea>
+                  </details>
+                )}
 
-                <div class="mt-3 flex flex-wrap gap-2">
-                  {safeHref(o.url) && <a class="btn btn-primary" href={safeHref(o.url)} target="_blank" rel="noopener noreferrer">Abrir oferta<Icon aria-hidden="true" name="ph:arrow-up-right" /></a>}
-                  {o.email && <a data-mail={`m${i}`} class="btn btn-primary" href={`mailto:${o.email}?subject=${encodeURIComponent(o.asunto)}&body=${encodeURIComponent(o.mensaje)}`}><Icon aria-hidden="true" name="ph:envelope-simple" />Escribir mail</a>}
-                  <button type="button" class="btn btn-ghost" data-copy={`m${i}`}><Icon aria-hidden="true" name="ph:copy" /><span aria-live="polite">Copiar mensaje</span></button>
-                  {o.tiene_cv && <a class="btn btn-ghost" href={`/api/cv?id=${encodeURIComponent(o.id)}`}><Icon aria-hidden="true" name="ph:file-pdf" />Bajar CV</a>}
+                <div class="flex flex-wrap gap-2 border-t border-line pt-3">
+                  {o.mensaje && safeHref(o.url) && <a class="btn btn-primary" data-apply={`m${i}`} aria-describedby={`t${i}`} href={safeHref(o.url)} target="_blank" rel="noopener noreferrer">Copiar y abrir<Icon aria-hidden="true" name="ph:arrow-up-right" /></a>}
+                  {!o.mensaje && safeHref(o.url) && <a class="btn btn-ghost" href={safeHref(o.url)} target="_blank" rel="noopener noreferrer">Ver aviso<Icon aria-hidden="true" name="ph:arrow-up-right" /></a>}
+                  {o.mensaje && o.email && <a class="btn btn-primary" data-mail={`m${i}`} href={`mailto:${o.email}?subject=${encodeURIComponent(o.asunto)}&body=${encodeURIComponent(o.mensaje)}`}><Icon aria-hidden="true" name="ph:envelope-simple" />Mail a {o.email}</a>}
+                  {o.tiene_cv && <a class="btn btn-ghost" aria-describedby={`t${i}`} href={`/api/cv?id=${encodeURIComponent(o.id)}`}><Icon aria-hidden="true" name="ph:file-pdf" />Bajar CV</a>}
+                  {o.mensaje && <button type="button" class="btn btn-ghost" data-copy={`m${i}`}><Icon aria-hidden="true" name="ph:copy" /><span>Copiar</span></button>}
                 </div>
+                {o.mensaje && o.email && <p class="mt-2 text-xs text-muted">El mail no lleva el CV: adjuntalo antes de enviar.</p>}
 
-                <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
-                  <button class="btn btn-ghost" name="accion" value="guardar">Guardar mensaje</button>
-                  <div class="flex flex-wrap gap-2">
-                    {tab === 'lista' && <button class="btn btn-ghost text-muted" name="accion" value="descartada">Descartar</button>}
-                    {tab === 'lista' && <button class="btn btn-accent" name="accion" value="enviada"><Icon aria-hidden="true" name="ph:check" />Ya me postulé</button>}
-                    {tab !== 'lista' && <button class="btn btn-ghost" name="accion" value="restaurar">Volver a revisar</button>}
-                  </div>
+                <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
+                  {o.mensaje && <button class="btn btn-ghost mr-auto" name="accion" value="guardar">Guardar</button>}
+                  {(tab === 'lista' || tab === 'puntuada') && <button class="btn btn-ghost text-muted" name="accion" value="descartada" aria-describedby={`t${i}`}>Descartar</button>}
+                  {tab === 'lista' && <button class="btn btn-accent" name="accion" value="enviada" aria-describedby={`t${i}`}><Icon aria-hidden="true" name="ph:check" />Ya me postulé</button>}
+                  {o.estado === 'puntuada' && !o.pedida && <button class="btn btn-accent" name="accion" value="preparar" aria-describedby={`t${i}`}>Preparar</button>}
+                  {o.pedida && tab === 'puntuada' && <span class="chip">Pedida: falta correr la Mac</span>}
+                  {(tab === 'enviada' || tab === 'descartada') && <button class="btn btn-ghost" name="accion" value="restaurar">Restaurar</button>}
                 </div>
+                <p data-status role="status" class="mt-2 text-sm text-accent"></p>
               </form>
             </article>
           ))
@@ -112,7 +133,7 @@ const MODES: Record<string, string> = { fully_remote: 'Remoto', remote_local: 'R
       </div>
     </main>
     <script>
-      import '../scripts/copy.ts';
+      import '../scripts/panel.ts';
     </script>
   </body>
 </html>
