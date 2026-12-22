@@ -1,0 +1,11 @@
+:root { color-scheme: light dark; }
+body { margin: 0; font: 1rem/1.5 system-ui, sans-serif; }
+main { max-width: 42rem; margin: 0 auto; padding: 1rem; }
+nav { display: flex; gap: 1rem; }
+a[aria-current] { font-weight: 700; }
+article { border: 1px solid #8886; border-radius: 0.75rem; padding: 1rem; margin: 1rem 0; }
+h2 { font-size: 1.15rem; margin: 0; }
+.meta { opacity: 0.75; margin: 0.25rem 0; }
+textarea { box-sizing: border-box; width: 100%; font: inherit; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.actions a, button { min-height: 2.75rem; display: inline-flex; align-items: center; padding: 0 0.9rem; border: 1px solid #8888; border-radius: 0.5rem; background: transparent; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }

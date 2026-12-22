@@ -1,0 +1,63 @@
+---
+import { getDb } from '../lib/db';
+import { TABS, listOffers, safeHref, type Tab } from '../lib/offers';
+import '../styles/panel.css';
+
+const asked = Astro.url.searchParams.get('ver') ?? 'lista';
+const tab: Tab = Object.hasOwn(TABS, asked) ? (asked as Tab) : 'lista';
+const offers = await listOffers(getDb()!, tab);
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>job-hunter</title>
+  </head>
+  <body>
+    <main>
+      <h1>Postulaciones</h1>
+      <nav>
+        {Object.entries(TABS).map(([key, label]) => <a href={`/?ver=${key}`} aria-current={key === tab ? 'page' : undefined}>{label}</a>)}
+      </nav>
+      {offers.length === 0 && <p>No hay nada en esta lista. En la Mac: <code>npm run buscar && npm run puntuar && npm run preparar</code></p>}
+      {
+        offers.map((o, i) => (
+          <article>
+            <h2>{o.titulo}</h2>
+            <p class="meta">{o.empresa} · {o.puntaje} puntos {o.salario && `· ${o.salario}`} {o.fecha && `· ${o.fecha.slice(0, 10)}`}</p>
+            <p>{o.motivo}</p>
+            <details>
+              <summary>Resumen del CV y asunto</summary>
+              <p>{o.resumen}</p>
+              <p>Asunto: {o.asunto}</p>
+            </details>
+            <form method="post" action="/api/ofertas">
+              <input type="hidden" name="id" value={o.id} />
+              <label for={`m${i}`}>Mensaje</label>
+              <textarea id={`m${i}`} name="mensaje" rows="10">{o.mensaje}</textarea>
+              <div class="actions">
+                <button type="button" data-copy={`m${i}`}>Copiar mensaje</button>
+                {safeHref(o.url) && <a href={safeHref(o.url)} target="_blank" rel="noopener noreferrer">Abrir oferta</a>}
+                {o.email && <a href={`mailto:${o.email}?subject=${encodeURIComponent(o.asunto)}&body=${encodeURIComponent(o.mensaje)}`}>Escribir mail</a>}
+                {o.tiene_cv && <a href={`/api/cv?id=${encodeURIComponent(o.id)}`}>Bajar CV</a>}
+              </div>
+              <div class="actions">
+                <button name="accion" value="guardar">Guardar mensaje</button>
+                {tab === 'lista' && <button name="accion" value="enviada">Ya me postulé</button>}
+                {tab === 'lista' && <button name="accion" value="descartada">Descartar</button>}
+                {tab !== 'lista' && <button name="accion" value="restaurar">Volver a revisar</button>}
+              </div>
+            </form>
+          </article>
+        ))
+      }
+      <form method="post" action="/api/auth/logout"><button>Cerrar sesión</button></form>
+    </main>
+    <script>
+      import '../scripts/copy.ts';
+    </script>
+  </body>
+</html>
