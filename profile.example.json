@@ -6,10 +6,10 @@
   "email": "tu@mail.com",
   "linkedin": "linkedin.com/in/tu-usuario",
   "ingles": "Nivel bajo: no postular a puestos que exijan inglés conversacional",
-  "resumen": "Ingeniero de Software Senior especializado en arquitectura Frontend (TypeScript, React, Next.js) e integración Backend (Node.js, Java Spring Boot). Con experiencia liderando desarrollos web end-to-end y optimizando la calidad del código y los despliegues CI/CD. Construyo interfaces complejas, incluyendo dashboards analíticos para los sectores financiero y médico, priorizando el rendimiento y la experiencia de usuario.",
+  "resumen": "Dos o tres oraciones sobre tu perfil.",
   "experiencia": [
     {
-      "puesto": "Senior Software Engineer",
+      "puesto": "Puesto",
       "empresa": "Empresa",
       "periodo": "07/2025 - Presente",
       "logros": [

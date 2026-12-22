@@ -5,3 +5,11 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')
     button.textContent = 'Copiado';
   });
 }
+
+// El mail usa lo que está escrito ahora, aunque no se haya guardado.
+for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-mail]')) {
+  link.addEventListener('click', () => {
+    const field = document.getElementById(link.dataset.mail!) as HTMLTextAreaElement;
+    link.href = link.href.replace(/body=.*$/, `body=${encodeURIComponent(field.value)}`);
+  });
+}

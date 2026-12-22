@@ -41,7 +41,7 @@ const offers = await listOffers(getDb()!, tab);
               <div class="actions">
                 <button type="button" data-copy={`m${i}`}>Copiar mensaje</button>
                 {safeHref(o.url) && <a href={safeHref(o.url)} target="_blank" rel="noopener noreferrer">Abrir oferta</a>}
-                {o.email && <a href={`mailto:${o.email}?subject=${encodeURIComponent(o.asunto)}&body=${encodeURIComponent(o.mensaje)}`}>Escribir mail</a>}
+                {o.email && <a data-mail={`m${i}`} href={`mailto:${o.email}?subject=${encodeURIComponent(o.asunto)}&body=${encodeURIComponent(o.mensaje)}`}>Escribir mail</a>}
                 {o.tiene_cv && <a href={`/api/cv?id=${encodeURIComponent(o.id)}`}>Bajar CV</a>}
               </div>
               <div class="actions">

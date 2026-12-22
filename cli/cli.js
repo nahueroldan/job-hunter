@@ -49,8 +49,9 @@ async function preparar() {
     const pdf = await buildPdf(profile, offer.id, draft);
     Object.assign(offer, { asunto: draft.asunto, mensaje: draft.mensaje, resumen: draft.resumen, pdf, estado: "lista" });
     openings.push(draft.mensaje.slice(0, 90));
-    await save(offer);
+    // El CV primero: si falla, la oferta sigue `puntuada` y se vuelve a preparar.
     await saveCv(offer.id, pdf);
+    await save(offer);
   }
   console.log(`${queue.length} postulaciones listas. Seguí con: npm run revisar`);
 }
@@ -73,12 +74,19 @@ async function revisar() {
   for (const [i, o] of queue.entries()) {
     let next = false;
     while (!next) {
+      Object.assign(o, (await load())[o.id]);
+      if (o.estado !== "lista") break;
       console.log(`\n=== ${i + 1}/${queue.length} [${o.puntaje}] ${o.titulo} - ${o.empresa}`);
       console.log(`${o.modalidad} ${o.salario ?? ""}\n${o.motivo}\n${o.url ?? ""}`);
       console.log(`\nResumen del CV: ${o.resumen}\n\nAsunto: ${o.asunto}\n${o.mensaje}\n\nCV: ${o.pdf}`);
       const via = o.email ? `enviar mail a ${o.email}` : "abrir la oferta y copiar el mensaje";
       const key = (await rl.question(`[a] ${via}  [e] editar  [c] ver CV  [s] saltar  [d] descartar  [q] salir: `)).trim().toLowerCase();
       if (key === "q") return rl.close();
+      const current = (await load())[o.id];
+      if (current.estado !== "lista" || current.mensaje !== o.mensaje) {
+        console.log("Cambió en el panel: te la muestro de nuevo.");
+        continue;
+      }
       if (key === "s") next = true;
       else if (key === "d") {
         await mark(o, "descartada");
@@ -94,12 +102,13 @@ async function revisar() {
           const { sendMail } = await import("./mail.js");
           const profile = readJson("profile.json");
           await sendMail({ to: o.email, subject: o.asunto, text: o.mensaje, pdf: o.pdf, fromName: profile.nombre });
-          await mark(o, "enviada");
-          console.log("Enviada.");
-          next = true;
         } catch (e) {
           console.error(`No se envió: ${e.message}`);
+          continue;
         }
+        console.log("Enviada.");
+        next = true;
+        await mark(o, "enviada").catch((e) => console.error(`Se envió, pero no se pudo registrar (${e.message}). Marcala en el panel.`));
       } else if (key === "a") {
         execFileSync("pbcopy", { input: o.mensaje });
         if (o.url) execFile("open", [o.url]);
