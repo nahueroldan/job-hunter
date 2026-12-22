@@ -29,6 +29,11 @@ export async function listOffers(db: Db, tab: Tab): Promise<Offer[]> {
   return rows.map((r) => ({ ...r.data, estado: r.estado, tiene_cv: r.tiene_cv }));
 }
 
+export async function countByTab(db: Db): Promise<Record<string, number>> {
+  const rows = await db.query<{ estado: string; n: number }>('SELECT estado, count(*)::int AS n FROM ofertas GROUP BY estado');
+  return Object.fromEntries(rows.map((r) => [r.estado, Number(r.n)]));
+}
+
 const ACTIONS: Record<string, string | null> = { guardar: null, enviada: 'enviada', descartada: 'descartada', restaurar: 'lista' };
 
 /** Devuelve false si la acción no existe. Solo cambia ofertas que ya pasaron por `preparar`. */

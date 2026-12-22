@@ -1,0 +1,41 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/montserrat';
+@import '@fontsource-variable/geist-mono';
+
+/* Mismos tokens que nahuel-landing. */
+@theme {
+  --font-sans: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --color-bg: #000000;
+  --color-surface: #181818;
+  --color-surface-2: #1f1f1f;
+  --color-line: #313131;
+  --color-muted: #9b9b9b;
+  --color-accent: #7cffb2;
+  --ease-base: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html { background: var(--color-bg); color-scheme: dark; }
+  body { font-family: var(--font-sans); color: #fff; }
+  h1, h2 { text-wrap: balance; font-weight: 600; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  summary::-webkit-details-marker { display: none; }
+}
+
+@layer components {
+  .text-fade { background: linear-gradient(#fff, #9b9b9b); background-clip: text; color: transparent; }
+  .btn { display: inline-flex; min-height: 44px; justify-content: center; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid transparent; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: transform 300ms var(--ease-base), background-color 300ms var(--ease-base), opacity 300ms var(--ease-base); }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: #fff; color: #000; }
+  .btn-primary:hover { opacity: 0.88; }
+  .btn-accent { background: var(--color-accent); color: #000; }
+  .btn-accent:hover { opacity: 0.88; }
+  .btn-ghost { border-color: var(--color-line); }
+  .btn-ghost:hover { background: var(--color-surface-2); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--color-line); border-radius: 9999px; font-size: 12px; color: var(--color-muted); }
+}
+
+@media (forced-colors: active) { .text-fade { color: CanvasText; background: none; } }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:active { transform: none; } }
